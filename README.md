@@ -1,5 +1,9 @@
 # nimcommit
 
+[![CI](https://github.com/bung87/nimcommit/actions/workflows/ci.yml/badge.svg)](https://github.com/bung87/nimcommit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Nim](https://img.shields.io/badge/Nim-2.2+-yellow.svg)](https://nim-lang.org)
+
 A lightweight CLI tool that generates git commit messages using a local LLM through Ollama.
 
 ## Features
