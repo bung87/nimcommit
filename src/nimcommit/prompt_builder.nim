@@ -39,4 +39,4 @@ Recent commits (for style reference):
 Git diff to analyze:
 """ & diff & """
 
-Write only the commit message, nothing else:"""
+Write only the commit message, nothing else"""

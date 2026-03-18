@@ -25,9 +25,9 @@ proc parseCLI(): Config =
   ## Supported flags:
   ##   --dry-run   Only print commit message without executing git commit
   ##   --staged    Use only staged changes (don't stage new files)
-  ##   --model     Model name to use (default: deepseek-coder:1.3b)
+  ##   --model     Model name to use (default: qwen2.5-coder:3b)
   var opt = initOptParser()
-  result = Config(dryRun: false, staged: false, model: "deepseek-coder:1.3b")
+  result = Config(dryRun: false, staged: false, model: "qwen2.5-coder:3b")
 
   while true:
     opt.next()
@@ -48,19 +48,27 @@ proc main() =
   # 1. Parse CLI arguments
   let config = parseCLI()
 
-  # 2. Get diff
+  # 2. Get diff based on mode
+  #    --staged: use already staged changes
+  #    default: stage all changes first, then use staged diff
   let diff = try:
     if config.staged:
       getStagedDiff()
     else:
-      getUnstagedDiff()
+      # Stage all changes first, then get the staged diff
+      # This ensures the diff matches what will be committed
+      let (addOutput, addExitCode) = execCmdEx("git add -A")
+      if addExitCode != 0:
+        stderr.writeLine("Error: git add failed:\n" & addOutput)
+        quit(1)
+      getStagedDiff()
   except GitError as e:
     stderr.writeLine("Error: " & e.msg)
     quit(1)
 
   # 3. Validate diff is not empty
   if diff.len == 0:
-    let changeType = if config.staged: "staged" else: "unstaged"
+    let changeType = if config.staged: "staged" else: "staged (after git add -A)"
     stderr.writeLine("Error: No " & changeType & " changes.")
     quit(1)
 
@@ -85,13 +93,7 @@ proc main() =
   if config.dryRun:
     echo message
   else:
-    # 8. Stage all changes if not using staged mode, then commit
-    if not config.staged:
-      let (addOutput, addExitCode) = execCmdEx("git add -A")
-      if addExitCode != 0:
-        stderr.writeLine("Error: git add failed:\n" & addOutput)
-        quit(1)
-
+    # 8. Commit (changes already staged in step 2)
     let (output, exitCode) = execCmdEx("git commit -m " & quoteShell(message))
     if exitCode != 0:
       stderr.writeLine("Error: git commit failed:\n" & output)
