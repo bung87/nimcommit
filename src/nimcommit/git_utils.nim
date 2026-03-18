@@ -21,6 +21,11 @@ proc getStagedDiff*(): string =
   ## Raises GitError if not in a git repository or command fails.
   result = runCmd("git diff --staged")
 
+proc getUnstagedDiff*(): string =
+  ## Run `git diff` and return the diff output.
+  ## Raises GitError if not in a git repository or command fails.
+  result = runCmd("git diff")
+
 proc getRecentCommits*(): string =
   ## Run `git log -5 --oneline` and return recent commit history.
   ## Raises GitError if not in a git repository or command fails.
