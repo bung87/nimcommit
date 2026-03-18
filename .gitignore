@@ -1,0 +1,13 @@
+*
+!**/
+!*.*
+
+# Ide
+.vscode/
+
+# Cache
+nimcache*/
+rnimcache*/
+dnimcache*/
+
+testresults/

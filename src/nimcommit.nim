@@ -1,0 +1,89 @@
+## nimcommit.nim
+## 
+## Main entry point for nimcommit CLI tool.
+## Generates git commit messages using a local LLM through Ollama.
+##
+## Flow:
+## 1. Parse CLI arguments
+## 2. Get staged diff
+## 3. Validate diff is not empty
+## 4. Get recent commits
+## 5. Build prompt
+## 6. Call AI client
+## 7. Print commit message
+## 8. If not --dry-run, run git commit
+
+import osproc, strutils, parseopt, nimcommit/git_utils, nimcommit/prompt_builder, nimcommit/ai_client
+
+type
+  Config = object
+    dryRun: bool  ## If true, only print commit message without committing
+    model: string ## Model name to use for generation
+
+proc parseCLI(): Config =
+  ## Parse command line arguments.
+  ## Supported flags:
+  ##   --dry-run   Only print commit message without executing git commit
+  ##   --model     Model name to use (default: deepseek-coder:1.3b)
+  var opt = initOptParser()
+  result = Config(dryRun: false, model: "deepseek-coder:1.3b")
+  
+  while true:
+    opt.next()
+    case opt.kind
+    of cmdEnd: break
+    of cmdShortOption, cmdLongOption:
+      if opt.key == "dry-run":
+        result.dryRun = true
+      elif opt.key == "model":
+        result.model = opt.val
+    of cmdArgument:
+      # Ignore positional arguments
+      discard
+
+proc main() =
+  # 1. Parse CLI arguments
+  let config = parseCLI()
+  
+  # 2. Get staged diff
+  let diff = try:
+    getStagedDiff()
+  except GitError as e:
+    stderr.writeLine("Error: " & e.msg)
+    quit(1)
+  
+  # 3. Validate diff is not empty
+  if diff.len == 0:
+    stderr.writeLine("Error: No staged changes. Stage your changes with 'git add' first.")
+    quit(1)
+  
+  # 4. Get recent commits
+  let commits = try:
+    getRecentCommits()
+  except GitError as e:
+    stderr.writeLine("Warning: Could not get recent commits: " & e.msg)
+    ""
+  
+  # 5. Build prompt
+  let prompt = buildPrompt(diff, commits)
+  
+  # 6. Call AI client
+  let message = try:
+    generateCommitMessage(prompt, config.model)
+  except AIError as e:
+    stderr.writeLine("Error: " & e.msg)
+    quit(1)
+  
+  # 7. If --dry-run, only print commit message
+  if config.dryRun:
+    echo message
+  else:
+    # 8. Run git commit
+    let (output, exitCode) = execCmdEx("git commit -m " & quoteShell(message))
+    if exitCode != 0:
+      stderr.writeLine("Error: git commit failed:\n" & output)
+      quit(1)
+    echo "Committed successfully."
+
+when isMainModule:
+  main()
